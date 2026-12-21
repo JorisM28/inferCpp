@@ -1,17 +1,11 @@
 import os
 import torch
 from torch import nn
-from torchvision import transforms, models
+from torchvision import transforms
 import torchvision.datasets as datasets
 from torch.utils.data import DataLoader
+from utils import build_model, get_device, plot_history, transforms_list
 
-
-transforms_list = [
-    transforms.RandomRotation(degrees=45),
-    transforms.RandomHorizontalFlip(p=1.0),
-    transforms.GaussianBlur(kernel_size=(5, 9), sigma=(0.1, 5)),
-    transforms.ColorJitter(brightness=0.5, contrast=0.5),
-]
 
 
 def get_dataloaders(data_dir, img_size=224, batch_size=16):
@@ -51,37 +45,10 @@ def get_dataloaders(data_dir, img_size=224, batch_size=16):
     return train_dataloader, val_dataloader, pos_weight
 
 
-def build_model(model_name, freeze_backbone=True, dropout_rate=0.3):
-    if model_name == "resnet18":
-        model = models.resnet18(weights=models.ResNet18_Weights.DEFAULT)
-    elif model_name == "mobilenet_v3_large":
-        model = models.mobilenet_v3_large(weights=models.MobileNet_V3_Large_Weights.DEFAULT)
-    else:
-        raise ValueError(f"Model not supported: {model_name}")
-
-    if freeze_backbone:
-        for param in model.parameters():
-            param.requires_grad = False
-
-    if model_name == "resnet18":
-        in_features = model.fc.in_features
-        model.fc = nn.Sequential(
-            nn.Dropout(p=dropout_rate),
-            nn.Linear(in_features, 1),
-        )
-    elif model_name == "mobilenet_v3_large":
-        in_features = model.classifier[-1].in_features
-        model.classifier[-1] = nn.Sequential(
-            nn.Dropout(p=dropout_rate),
-            nn.Linear(in_features, 1),
-        )
-
-    return model
-
 
 def train_epoch(model, dataloader, criterion, optimizer, device=None):
     if device is None:
-        device = torch.device("mps" if torch.backends.mps.is_available() else "cpu")
+        device = get_device()
 
     model.to(device)
     model.train()
@@ -116,8 +83,9 @@ def train_epoch(model, dataloader, criterion, optimizer, device=None):
 
 
 def validate_epoch(model, dataloader, criterion, device=None):
+
     if device is None:
-        device = torch.device("mps" if torch.backends.mps.is_available() else "cpu")
+        device = get_device()
 
     model.to(device)
     model.eval()
@@ -171,7 +139,7 @@ def main():
     model_name = "resnet18"
     save_path = "models/best_bottle_model.pth"
 
-    device = torch.device("mps" if torch.backends.mps.is_available() else "cpu")
+    device = get_device()
     print(f"Training on {device}")
 
     train_dataloader, val_dataloader, pos_weight = get_dataloaders(
@@ -191,16 +159,31 @@ def main():
 
     best_val_loss = float("inf")
 
+
+    history = {
+        "train_loss": [],
+        "val_loss": [],
+        "train_acc": [],
+        "val_acc": []
+    }
+
     for epoch in range(1, num_epochs + 1):
         print(f"\n--- Epoch {epoch}/{num_epochs} ---")
 
         train_loss, train_acc = train_epoch(model, train_dataloader, criterion, optimizer, device)
         val_loss, val_acc = validate_epoch(model, val_dataloader, criterion, device)
 
+        history["train_loss"].append(train_loss)
+        history["val_loss"].append(val_loss)
+        history["train_acc"].append(train_acc)
+        history["val_acc"].append(val_acc)
+
         if val_loss < best_val_loss:
             best_val_loss = val_loss
             save_checkpoint(model, save_path, epoch, best_val_loss)
 
+
+    plot_history(history, save_path="models/training_curves.png")
 
 if __name__ == "__main__":
     main()
