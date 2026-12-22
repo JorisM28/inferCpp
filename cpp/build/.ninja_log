@@ -1,0 +1,7 @@
+# ninja log v7
+1	135	1797944066752347087	build.ninja	173280c548b3e10c
+1	135	1797944066751538221	/Users/jorismoczygeba/Documents/ML:DL/inferCpp/cpp/build/cmake_install.cmake	173280c548b3e10c
+13	1543	1797944057126471179	CMakeFiles/bottle_infer.dir/main.cpp.o	9ffae2f860efdde
+1543	1686	1797944058656783761	bottle_infer	e4e955162aba2c34
+3	1517	1797944066773934214	CMakeFiles/bottle_infer.dir/main.cpp.o	9ffae2f860efdde
+1518	1652	1797944068288524435	bottle_infer	e4e955162aba2c34
